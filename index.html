@@ -1,26 +1,64 @@
 <!DOCTYPE html>
-<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow"><title>অ্যাডমিন প্যানেল</title>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TaskNest</title>
+<!--
+SETUP: 1) Firebase Console > Auth > Email/Password চালু করুন  2) Firestore Database তৈরি করুন
+3) নিচের firebaseConfig ও ADMIN_EMAILS বদলান  4) অ্যাডমিন প্যানেল আলাদা ফাইলে: admin.html
+Firestore rules (শুরুর জন্য):
+rules_version='2'; service cloud.firestore { match /databases/{d}/documents {
+ function adm(){return request.auth.token.email in ['you@gmail.com'];}
+ match /settings/{x}{allow read:if true;allow write:if adm();}
+ match /tasks/{x}{allow read:if request.auth!=null;allow write:if adm();}
+ match /users/{u}{allow read:if request.auth!=null;allow create:if request.auth.uid==u;allow update:if request.auth.uid==u||adm();}
+ match /submissions/{x}{allow read,create:if request.auth!=null;allow update:if adm();}
+ match /withdrawals/{x}{allow read,create:if request.auth!=null;allow update:if adm();}
+}}
+-->
 <style>
-:root{--bg:#dfe6ff;--ink:#14123a;--blue:#2d3cff;--pink:#ff3d8b;--sun:#ffd43b;--mint:#2de2a6;--card:#fff;--mut:#5d5a8a;--line:#14123a;--ok:#0a8f62}
-*{box-sizing:border-box;margin:0}body{font-family:'Hind Siliguri',sans-serif;background:var(--bg);color:var(--ink);padding:0 14px 40px;background-image:radial-gradient(#b9c4ff 1.5px,transparent 1.5px);background-size:22px 22px}
-.w{max-width:680px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 0}.top b{font-size:19px;background:var(--sun);border:2px solid var(--ink);border-radius:12px;padding:2px 12px;box-shadow:3px 3px 0 var(--ink)}
-.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px}.chip{white-space:nowrap;padding:6px 14px;border-radius:99px;border:2px solid var(--ink);background:#fff;font:700 14px 'Hind Siliguri';color:var(--ink);box-shadow:2px 2px 0 var(--ink)}.chip.on{background:var(--pink);color:#fff}
-.card{background:#fff;border:2px solid var(--ink);border-radius:18px;box-shadow:4px 4px 0 var(--ink);padding:14px;margin:12px 0}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.g .card{margin:0}.g b{font:700 25px 'Space Grotesk';display:block}
-.g .card:nth-child(4n+1){background:var(--sun)}.g .card:nth-child(4n+2){background:var(--mint)}.g .card:nth-child(4n+3){background:#fff}.g .card:nth-child(4n){background:#ffc2da}
-input,select{width:100%;padding:11px;border-radius:12px;border:2px solid var(--ink);font:16px 'Hind Siliguri';margin:5px 0 9px;color:var(--ink);background:#fff}
-.btn{border:2px solid var(--ink);border-radius:12px;padding:7px 13px;font:700 14px 'Hind Siliguri';background:var(--sun);color:var(--ink);cursor:pointer;box-shadow:2px 2px 0 var(--ink)}.btn:active{transform:translate(2px,2px);box-shadow:none}.btn.r{background:var(--pink);color:#fff}.btn.d{background:var(--ink);color:#fff}
-.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:2px dashed #b9c4ff}.row:last-child{border:0}small{color:var(--mut);display:block;word-break:break-all}
-.gate{margin-top:16vh}h2{font-size:19px;margin-bottom:8px}label{font-size:14px;font-weight:600}a{color:var(--blue);font-weight:600}
-</style></head><body><div class=w id=app><div class=card>লোড হচ্ছে…</div></div>
-<script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,collection,onSnapshot,writeBatch,increment} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-// ===== FIREBASE CONFIG: নিচের ৬টি মান আপনার Firebase থেকে কপি করে বসান =====
-const cfg = {
-  apiKey: "AIzaSyBZ7o3OR-9rqABnoIcxGPF54zlmU4wZghw",
+:root{--bg:#0b0b1a;--card:#14142b;--b:#2c2c52;--m:#9a9ab8;--p:#7c3aed;--o:#ff6b4a;--g:#22c55e;--y:#facc15;--r:#ef4444}
+*{box-sizing:border-box;margin:0;font-family:Roboto,system-ui,sans-serif}
+body{background:radial-gradient(circle at 85% 0,#2d1b69,var(--bg) 45%) fixed;color:#fff;min-height:100vh;padding:env(safe-area-inset-top) 0 110px}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--b);background:#10102288;position:sticky;top:0;backdrop-filter:blur(10px);z-index:5}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px}
+.logo i{width:38px;height:38px;border-radius:10px;background:#252550;border:1px solid var(--b);display:grid;place-items:center;font-style:normal;font-size:18px}
+.pill{border:1px solid var(--b);background:#1d1d3d;border-radius:20px;padding:8px 14px;font-size:14px;font-weight:600;color:#fff}
+main{padding:18px}
+.card{background:linear-gradient(160deg,#1a1a38,#12122a);border:1px solid var(--b);border-radius:20px;padding:18px;margin-bottom:16px}
+h2{font-size:18px;margin-bottom:10px}h1{font-size:26px;margin-bottom:4px}
+.m{color:var(--m);font-size:14px}.big{font-size:48px;font-weight:700;margin:6px 0}
+.bar{height:8px;border-radius:8px;background:#2a2a4a;margin:12px 0}.bar b{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--p),var(--o))}
+.btn{border:0;border-radius:24px;padding:14px 18px;color:#fff;font-weight:600;font-size:15px;background:linear-gradient(90deg,var(--p),var(--o));width:100%;cursor:pointer}
+.btn.s{background:#1d1d3d;border:1px solid var(--b)}.btn.sm{width:auto;padding:8px 14px;font-size:13px;border-radius:10px;background:var(--p)}
+.btn.y{background:var(--y);color:#222}.btn.r{background:#7f1d1d;border:1px solid var(--r)}.btn.gr{background:#14532d;border:1px solid var(--g)}
+.row{display:flex;gap:10px}.row>*{flex:1}.sp{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.stat{border:1px solid var(--b);border-radius:14px;padding:12px;background:#1b1b3a}.stat b{display:block;font-size:22px;margin-top:4px}
+input,select,textarea{width:100%;background:#1d1d3d;border:1px solid var(--b);color:#fff;border-radius:12px;padding:13px;font-size:15px;margin:6px 0 12px;outline:0}
+label{font-size:13px;color:var(--m)}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:12px 0;padding-bottom:4px}
+.chip{white-space:nowrap;border:1px solid var(--b);background:#1d1d3d;border-radius:20px;padding:8px 14px;font-size:13px;color:var(--m);cursor:pointer}
+.chip.on{background:var(--p);color:#fff;border-color:var(--p)}
+.item{display:flex;align-items:center;gap:12px;border:1px solid var(--b);border-radius:16px;padding:14px;margin-bottom:12px;background:#15152e}
+.ic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:20px;flex:none}
+.grow{flex:1;min-width:0}.grow b{display:block}.price{color:var(--g);font-weight:700;text-align:right;margin-bottom:6px}
+.tag{font-size:12px;border-radius:20px;padding:4px 10px;background:#14532d;color:#86efac;border:1px solid var(--g)}
+.tag.p{background:#713f12;color:#fde68a;border-color:var(--y)}.tag.x{background:#7f1d1d;color:#fecaca;border-color:var(--r)}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:calc(100% - 28px);max-width:480px;background:#171734ee;border:1px solid var(--b);border-radius:30px;display:flex;justify-content:space-around;padding:8px;backdrop-filter:blur(14px);z-index:9}
+nav a{flex:1;text-align:center;font-size:11px;color:var(--m);padding:8px 2px;border-radius:22px;cursor:pointer}
+nav a span{display:block;font-size:20px}nav a.on{background:#2a2a55;color:#fff}
+.badge{display:inline-block;font-size:11px;padding:3px 9px;border-radius:12px;background:#2d2060;color:#c4b5fd;margin-left:8px}
+.empty{text-align:center;color:var(--m);padding:26px 6px}
+.modal{position:fixed;inset:0;background:#000b;display:grid;place-items:end center;z-index:20}.modal .card{width:100%;max-width:520px;margin:0;border-radius:24px 24px 0 0}
+.corner{position:absolute;right:0;top:0;width:90px;height:90px;border-radius:0 20px 0 100%;background:linear-gradient(135deg,#d946ef,var(--p));opacity:.9}
+.rel{position:relative;overflow:hidden}
+</style></head>
+<body><div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-auth-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.12.2/firebase-firestore-compat.min.js"></script>
+<script>
+// ====== CONFIG ======
+const firebaseConfig={apiKey: "AIzaSyBZ7o3OR-9rqABnoIcxGPF54zlmU4wZghw",
   authDomain: "tasknest-5abe7.firebaseapp.com",
   projectId: "tasknest-5abe7",
   storageBucket: "tasknest-5abe7.firebasestorage.app",
@@ -28,46 +66,147 @@ const cfg = {
   appId: "1:345805389433:web:47229408eb3c472d869ea8",
   measurementId: "G-CGM0Z6TD54"
 };
-// =====================================================================
-const A=getAuth(initializeApp(cfg)),D=getFirestore(A.app),TY={f:'ফলো',l:'লাইক',c:'কমেন্ট'};
-const S={users:{},tasks:[],subs:[],wds:[],set:{min:0.1,ref:10,site:'টাস্কনেস্ট'}};let tab='dash',un=[],on=false,q='';
-const $=s=>document.querySelector(s),g=s=>$(s).value,m=n=>'$'+(+n).toFixed(4).replace(/0+$/,'').replace(/\.$/,'.00'),W=o=>Object.assign(window,o);
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const gate=(msg='')=>{$('#app').innerHTML=`<div class="card gate"><h2>🔐 অ্যাডমিন লগ ইন</h2><small style="color:var(--rose)">${msg}</small><input id=e type=email placeholder="ই-মেইল"><input id=p type=password placeholder="পাসওয়ার্ড"><button class="btn d" style="width:100%" onclick=lg()>ঢুকুন</button></div>`};
-W({async lg(){try{await signInWithEmailAndPassword(A,g('#e'),g('#p'))}catch(e){gate('ইমেইল বা পাসওয়ার্ড ভুল')}},out(){signOut(A)}});
-onAuthStateChanged(A,async u=>{un.forEach(f=>f());un=[];on=false;if(!u)return gate();
- const a=await getDoc(doc(D,'admins',u.uid)).catch(()=>null);
- if(!a||!a.exists()){await signOut(A);return gate('এই অ্যাকাউন্ট অ্যাডমিন নয়')}
- on=true;const L=(n,f)=>onSnapshot(collection(D,n),s=>{f(s);draw()});
- un=[L('users',s=>{S.users={};s.docs.forEach(x=>S.users[x.id]=x.data())}),L('tasks',s=>S.tasks=s.docs.map(x=>({id:x.id,...x.data()}))),
-  L('subs',s=>S.subs=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>b.at-a.at)),L('wds',s=>S.wds=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>b.at-a.at)),
-  onSnapshot(doc(D,'settings','main'),s=>{if(s.exists())S.set={...S.set,...s.data()};draw()})]});
-function draw(){if(!on||document.activeElement?.tagName=='INPUT')return;const pS=S.subs.filter(s=>s.st=='p').length,pW=S.wds.filter(s=>s.st=='p').length;
- const T=[['dash','ওভারভিউ'],['users','ইউজার'],['tasks','টাস্ক'],['subs','জমা'],['wd','উত্তোলন'],['set','সেটিংস']];
- $('#app').innerHTML=`<div class=top><b>⚙️ অ্যাডমিন</b><button class="btn r" onclick=out()>বের হন</button></div><div class=tabs>${T.map(t=>`<button class="chip ${tab==t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}${t[0]=='subs'&&pS?' ('+pS+')':''}${t[0]=='wd'&&pW?' ('+pW+')':''}</button>`).join('')}</div>${V[tab]()}`}
-W({draw,setTab(x){tab=x;draw()},setQ(x){q=x}});
-const V={
-dash(){const us=Object.values(S.users),paid=S.wds.filter(x=>x.st=='ok').reduce((a,b)=>a+b.a,0),done=us.reduce((a,b)=>a+b.done,0);
- return`<div class=g><div class=card><small>মোট ইউজার</small><b>${us.length}</b></div><div class=card><small>সবার ব্যালেন্স (দেনা)</small><b>${m(us.reduce((a,b)=>a+b.bal,0))}</b></div><div class=card><small>মোট অনুমোদিত কাজ</small><b>${done}</b></div><div class=card><small>মোট পরিশোধ</small><b>${m(paid)}</b></div><div class=card><small>অপেক্ষায় জমা</small><b>${S.subs.filter(s=>s.st=='p').length}</b></div><div class=card><small>অপেক্ষায় উত্তোলন</small><b>${m(S.wds.filter(x=>x.st=='p').reduce((a,b)=>a+b.a,0))}</b></div></div>`},
-users(){const l=Object.entries(S.users).filter(([k,u])=>u.username.includes(q.toLowerCase())).sort((a,b)=>b[1].done-a[1].done);
- return`<div class=card><input placeholder="ইউজারনেম খুঁজুন" value="${esc(q)}" oninput="setQ(this.value)" onchange="draw()">${l.map(([k,u])=>`<div class=row><div><b>${esc(u.username)}</b> ${u.ban?'🚫':''}<small>${esc(u.email||'')}</small><small>ব্যালেন্স ${m(u.bal)} · মোট আয় ${m(u.total)} · কাজ ${u.done}</small><small>বন্ধুর আয় ${m(u.refEarn)}${u.addr?' · '+esc(u.addr):''}</small></div><div><button class=btn onclick="adj('${k}')">±</button> <button class="btn r" onclick="bn('${k}')">${u.ban?'খুলুন':'ব্যান'}</button></div></div>`).join('')||'<small>কোনো ইউজার নেই</small>'}</div>`},
-tasks(){return`<div class=card><h2>নতুন টাস্ক</h2><input id=tt placeholder="শিরোনাম"><select id=tn><option value=ig>Instagram</option><option value=tt>TikTok</option><option value=x>X</option><option value=yt>YouTube</option><option value=fb>Facebook</option></select><select id=ty><option value=f>ফলো</option><option value=l>লাইক</option><option value=c>কমেন্ট</option></select><input id=tu placeholder="লিংক https://..."><input id=tr type=number step=0.0001 placeholder="রিওয়ার্ড ($)"><input id=tq type=number placeholder="কতজন করতে পারবে"><button class="btn d" onclick=addT()>টাস্ক যোগ করুন</button></div>
- <div class=card>${S.tasks.map(t=>`<div class=row><div><b>${esc(t.title)}</b><small>${t.net} · ${TY[t.type]} · ${m(t.reward)} · ${t.done}/${t.quota}</small></div><div><button class=btn onclick="tg('${t.id}',${!t.on})">${t.on?'বন্ধ':'চালু'}</button> <button class="btn r" onclick="dt('${t.id}')">✕</button></div></div>`).join('')||'<small>কোনো টাস্ক নেই</small>'}</div>`},
-subs(){const l=S.subs.filter(s=>s.st=='p');return`<div class=card><h2>যাচাইয়ের অপেক্ষায় (${l.length})</h2>${l.map(s=>{const t=S.tasks.find(x=>x.id==s.t)||{};return`<div class=row><div><b>${esc(s.uname)}</b> → ${esc(t.title||'?')}<small>প্রমাণ: ${esc(s.proof)} · ${m(s.r)}</small><small><a href="${esc(t.url||'#')}" target=_blank rel=noopener>টাস্ক লিংক</a></small></div><div><button class=btn onclick="sb('${s.id}',1)">✓</button> <button class="btn r" onclick="sb('${s.id}',0)">✕</button></div></div>`}).join('')||'<small>কিছু নেই</small>'}</div>`},
-wd(){return`<div class=card><h2>উত্তোলনের অনুরোধ</h2>${S.wds.map(x=>`<div class=row><div><b>${esc(x.uname)} · ${m(x.a)}</b><small>${x.m}: ${esc(x.ad)}</small><small>${x.st=='p'?'অপেক্ষায়':x.st=='ok'?'পরিশোধিত':'বাতিল'}</small></div>${x.st=='p'?`<div><button class=btn onclick="wr('${x.id}',1)">পরিশোধ</button> <button class="btn r" onclick="wr('${x.id}',0)">বাতিল</button></div>`:''}</div>`).join('')||'<small>কিছু নেই</small>'}</div>`},
-set(){return`<div class=card><h2>সেটিংস</h2><label>সর্বনিম্ন উত্তোলন ($)</label><input id=s2 type=number step=0.01 value="${S.set.min}"><label>রেফারেল %</label><input id=s3 type=number value="${S.set.ref}"><button class="btn d" onclick=ss()>সেভ</button></div>`}};
-const bad=e=>alert('হয়নি: '+(e.code||e.message));
-W({async addT(){const r=+g('#tr'),qq=+g('#tq'),u=g('#tu');if(!g('#tt')||!/^https?:\/\//.test(u)||!(r>0)||!(qq>0))return alert('সব ঘর ঠিকভাবে পূরণ করুন');
- try{await addDoc(collection(D,'tasks'),{type:g('#ty'),net:g('#tn'),url:u,title:g('#tt'),reward:r,quota:qq,done:0,on:true})}catch(e){bad(e)}},
- tg:(id,v)=>updateDoc(doc(D,'tasks',id),{on:v}).catch(bad),dt:id=>confirm('মুছবেন?')&&deleteDoc(doc(D,'tasks',id)).catch(bad),
- async sb(id,y){const s=S.subs.find(x=>x.id==id);if(!s||s.st!='p')return;const b=writeBatch(D);b.update(doc(D,'subs',id),{st:y?'ok':'no'});
-  if(y){b.update(doc(D,'users',s.u),{bal:increment(s.r),total:increment(s.r),done:increment(1)});b.update(doc(D,'tasks',s.t),{done:increment(1)});b.update(doc(D,'pub',s.u),{done:increment(1)});
-   const rb=S.users[s.u]?.refBy;if(rb&&S.users[rb]){const c=+(s.r*S.set.ref/100).toFixed(6);b.update(doc(D,'users',rb),{bal:increment(c),refEarn:increment(c)})}}
-  try{await b.commit()}catch(e){bad(e)}},
- async wr(id,y){const w=S.wds.find(x=>x.id==id);if(!w||w.st!='p')return;const b=writeBatch(D);
-  if(y){if((S.users[w.u]?.bal||0)<w.a)return alert('ইউজারের ব্যালেন্স কম, বাতিল করুন');b.update(doc(D,'users',w.u),{bal:increment(-w.a)})}
-  b.update(doc(D,'wds',id),{st:y?'ok':'no'});try{await b.commit()}catch(e){bad(e)}},
- adj(k){const a=+prompt('যোগ/বিয়োগ ($), যেমন 0.5 বা -0.5');if(a)updateDoc(doc(D,'users',k),{bal:increment(a)}).catch(bad)},
- bn:k=>updateDoc(doc(D,'users',k),{ban:!S.users[k].ban}).catch(bad),
- ss:()=>setDoc(doc(D,'settings','main'),{min:+g('#s2')||0.1,ref:+g('#s3')||0},{merge:true}).then(()=>alert('সেভ হয়েছে')).catch(bad)});
+const ADMIN_EMAILS=["you@gmail.com"];
+// ====================
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore(),FV=firebase.firestore.FieldValue,inc=n=>FV.increment(n);
+const DEF={minWithdraw:.005,refPct:5,adReward:.08,dailyAds:2000,gap:0,hourlyAds:500,minRefer:3,cur:'$',network:'adexium',zone:''};
+let S={...DEF},U=null,uid=null,tab='home',filt={p:'All',t:'All Types'},atab='Overview';
+const $=s=>document.querySelector(s),R=$('#root');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>S.cur+(+n||0).toFixed(n<1?4:2);
+const isAdmin=()=>auth.currentUser&&ADMIN_EMAILS.includes(auth.currentUser.email);
+const PL={Instagram:['📷','linear-gradient(45deg,#f59e0b,#ec4899,#8b5cf6)'],TikTok:['♪','#000'],X:['𝕏','#000'],YouTube:['▶','#f00'],Facebook:['f','#1877f2'],Telegram:['✈','#229ed9']};
+const ico=p=>{const [c,b]=PL[p]||['★','#444'];return `<div class="ic" style="background:${b}">${c}</div>`};
+const hdr=(adm)=>`<header><div class="logo"><i>T</i>TaskNest${adm?'<span class="badge">ADMIN</span>':''}</div><div class="row" style="gap:8px"><span class="pill">${adm?'':money(U?.balance)}</span><span class="pill" onclick="auth.signOut()" style="cursor:pointer">Log Out</span></div></header>`;
+const msg=(t)=>alert(t);
+
+// ====== AUTH ======
+function authView(mode='in'){
+ const ref=new URLSearchParams(location.search).get('ref')||'';
+ R.innerHTML=`<main style="padding-top:60px"><div class="logo" style="justify-content:center;margin-bottom:24px;font-size:28px"><i>T</i>TaskNest</div>
+ <div class="card"><h2>${mode=='in'?'Login':'Create Account'}</h2>
+ ${mode=='up'?'<label>Username</label><input id="un" placeholder="username">':''}
+ <label>Email</label><input id="em" type="email"><label>Password</label><input id="pw" type="password">
+ ${mode=='up'?`<label>Referral (optional)</label><input id="rf" value="${esc(ref)}">`:''}
+ <button class="btn" onclick="doAuth('${mode}')">${mode=='in'?'Login':'Sign Up'}</button>
+ <p class="m" style="text-align:center;margin-top:14px;cursor:pointer" onclick="authView('${mode=='in'?'up':'in'}')">${mode=='in'?'New here? Create account':'Have an account? Login'}</p></div></main>`}
+async function doAuth(mode){
+ const e=$('#em').value.trim(),p=$('#pw').value;
+ try{
+  if(mode=='in')await auth.signInWithEmailAndPassword(e,p);
+  else{const un=$('#un').value.trim().toLowerCase();if(!un)return msg('Username required');
+   const c=await auth.createUserWithEmailAndPassword(e,p);
+   await db.collection('users').doc(c.user.uid).set({username:un,email:e,balance:0,earnings:0,approved:0,refBy:$('#rf').value.trim().toLowerCase(),refCount:0,refEarn:0,adsToday:0,adsHour:0,adDay:'',adHr:'',lastAd:0,created:Date.now()});
+   if($('#rf').value.trim()){const q=await db.collection('users').where('username','==',$('#rf').value.trim().toLowerCase()).limit(1).get();if(!q.empty)q.docs[0].ref.update({refCount:inc(1)}).catch(()=>{})}}
+ }catch(x){msg(x.message)}}
+auth.onAuthStateChanged(async u=>{
+ if(!u){uid=null;return authView()}
+ uid=u.uid;
+ try{const s=await db.collection('settings').doc('main').get();S={...DEF,...(s.data()||{})}}catch(e){}
+ await loadU();
+ userView();
+});
+async function loadU(){const d=await db.collection('users').doc(uid).get();U=d.data()||{}}
+
+// ====== USER APP ======
+const NAV=[['home','🏠','Home'],['tasks','✅','Tasks'],['my','📄','My Tasks'],['wallet','👛','Wallet'],['more','☰','More']];
+async function userView(t){
+ if(t)tab=t;await loadU();
+ const v={home,tasks,my,wallet,more}[tab];
+ R.innerHTML=hdr()+`<main>${await v()}</main><nav>${NAV.map(n=>`<a class="${tab==n[0]?'on':''}" onclick="userView('${n[0]}')"><span>${n[1]}</span>${n[2]}</a>`).join('')}</nav>`}
+const mySubs=async()=>(await db.collection('submissions').where('uid','==',uid).get()).docs.map(d=>({id:d.id,...d.data()}));
+async function home(){
+ const subs=await mySubs(),c=s=>subs.filter(x=>x.status==s).length;
+ const pct=Math.min(100,(U.balance/S.minWithdraw)*100),left=Math.max(0,S.minWithdraw-U.balance);
+ const top=(await db.collection('users').orderBy('approved','desc').limit(5).get()).docs.map(d=>d.data());
+ return `<div class="card rel"><div class="corner"></div><div class="m">TOTAL BALANCE</div><div class="big">${money(U.balance)}</div>
+ <div class="sp m"><span>Withdraw at ${money(S.minWithdraw)} · ${money(left)} left</span><b style="color:#fff">${pct.toFixed(0)}%</b></div><div class="bar"><b style="width:${pct}%"></b></div>
+ <div class="row"><button class="btn" onclick="userView('tasks')">🔍 Find Tasks</button><button class="btn s" onclick="userView('wallet')">Withdraw</button></div>
+ <div class="row" style="margin-top:14px"><div class="stat m">🟢 Open<b style="color:#fff">${c('open')}</b></div><div class="stat m">🟡 Reviewing<b style="color:#fff">${c('pending')}</b></div><div class="stat m">✔ Approved<b style="color:#fff">${c('approved')}</b></div></div></div>
+ <div class="card"><h2>🕘 Recent Tasks</h2>${subs.length?subs.slice(0,4).map(s=>`<div class="sp" style="margin:8px 0"><span>${esc(s.title)}</span><span class="tag ${s.status=='pending'?'p':s.status=='rejected'?'x':''}">${s.status}</span></div>`).join(''):'<p class="m">No tasks completed yet. Go to "Tasks" tab to begin.</p>'}</div>
+ <div class="card"><h2>🏆 Top Workers</h2>${top.map((u,i)=>`<div class="sp" style="margin:8px 0"><span>${i+1}. ${esc(u.username.slice(0,4))}***</span><b>${u.approved||0} Tasks</b></div>`).join('')}</div>`}
+async function tasks(){
+ const subs=await mySubs(),taken=new Set(subs.map(s=>s.taskId));
+ const all=(await db.collection('tasks').where('active','==',true).get()).docs.map(d=>({id:d.id,...d.data()})).filter(t=>(t.done||0)<t.max&&!taken.has(t.id));
+ const list=all.filter(t=>(filt.p=='All'||t.platform==filt.p)&&(filt.t=='All Types'||t.type==filt.t));
+ window._tasks=all;
+ const ch=(a,k,x)=>`<div class="chips">${a.map(i=>`<span class="chip ${filt[k]==i?'on':''}" onclick="filt.${k}='${i}';userView()">${i}</span>`).join('')}</div>`;
+ return `<h1>Tasks Marketplace</h1><p class="m">${all.length} Tasks Available</p>${ch(['All',...Object.keys(PL)],'p')}${ch(['All Types','Follow','Like','Comment','Watch','Subscribe','Join'],'t')}
+ ${list.map(t=>`<div class="item">${ico(t.platform)}<div class="grow"><b>${esc(t.title)}</b><span class="m">${t.platform} · ${t.type} · ${t.max-(t.done||0)} remaining</span></div><div><div class="price">${money(t.reward)}</div><button class="btn sm" onclick="openTask('${t.id}')">Do Task →</button></div></div>`).join('')||'<div class="empty">No tasks found</div>'}`}
+function openTask(id){
+ const t=window._tasks.find(x=>x.id==id);
+ const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="card"><h2>${esc(t.title)}</h2><p class="m">Reward ${money(t.reward)}</p><br>
+ <a href="${esc(t.link)}" target="_blank" rel="noopener"><button class="btn s">Open Link ↗</button></a><br>
+ <label>Proof (your username / screenshot link)</label><input id="pf" placeholder="@username or image URL">
+ <div class="row"><button class="btn s" onclick="this.closest('.modal').remove()">Cancel</button><button class="btn" onclick="submitTask('${id}')">Submit</button></div></div>`;
+ document.body.appendChild(m)}
+async function submitTask(id){
+ const t=window._tasks.find(x=>x.id==id),p=$('#pf').value.trim();if(!p)return msg('Proof required');
+ await db.collection('submissions').add({uid,username:U.username,taskId:id,title:t.title,reward:t.reward,proof:p,status:'pending',at:Date.now()});
+ document.querySelector('.modal').remove();msg('Submitted for review');userView('my')}
+async function my(){
+ const subs=(await mySubs()).sort((a,b)=>b.at-a.at),f=window._mf||'all',n=s=>s=='all'?subs.length:subs.filter(x=>x.status==s).length;
+ const L=subs.filter(s=>f=='all'||s.status==f);
+ return `<h1>My Tasks <span class="m">(${subs.length})</span></h1><div class="chips">${['all','pending','approved','rejected'].map(s=>`<span class="chip ${f==s?'on':''}" onclick="_mf='${s}';userView()">${s=='pending'?'Reviewing':s[0].toUpperCase()+s.slice(1)} (${n(s)})</span>`).join('')}</div>
+ <div class="card">${L.length?L.map(s=>`<div class="sp" style="margin:10px 0"><div><b>${esc(s.title)}</b><div class="m">${money(s.reward)}</div></div><span class="tag ${s.status=='pending'?'p':s.status=='rejected'?'x':''}">${s.status}</span></div>`).join(''):`<div class="empty"><h2>No tasks found</h2><p>You haven't started or submitted any tasks yet.</p><br><button class="btn" onclick="userView('tasks')">🔍 Browse Tasks →</button></div>`}</div>`}
+async function wallet(){
+ const w=(await db.collection('withdrawals').where('uid','==',uid).get()).docs.map(d=>d.data()).sort((a,b)=>b.at-a.at);
+ const pend=w.filter(x=>x.status=='pending').reduce((a,x)=>a+x.amount,0);
+ return `<div class="card rel"><div class="corner"></div><div class="m">TOTAL BALANCE</div><div class="big">${money(U.balance)}</div><p class="m">Total Earnings: ${money(U.earnings)} · Pending Withdrawal: ${money(pend)}</p></div>
+ <div class="card"><h2>Withdraw Funds</h2><span class="tag p">Minimum ${money(S.minWithdraw)}</span><br><br>
+ <label>Amount ($)</label><input id="wa" type="number" step="any" placeholder="0.00">
+ <label>Withdrawal Method</label><select id="wm"><option>USDT (BEP20)</option></select>
+ <label>Binance Wallet Address</label><input id="wd" placeholder="Enter BEP20 USDT address...">
+ <button class="btn" onclick="withdraw()">Request Withdrawal →</button>
+ <p class="m" style="margin-top:10px">Referrals: ${U.refCount||0}/${S.minRefer} required</p></div>
+ <div class="card"><h2>Withdrawal History</h2>${w.length?w.map(x=>`<div class="sp" style="margin:8px 0"><div><b>${money(x.amount)}</b><div class="m">${new Date(x.at).toLocaleDateString()}</div></div><span class="tag ${x.status=='pending'?'p':x.status=='rejected'?'x':''}">${x.status}</span></div>`).join(''):'<p class="m">No withdrawal history yet.</p>'}</div>`}
+async function withdraw(){
+ const a=parseFloat($('#wa').value),ad=$('#wd').value.trim();await loadU();
+ if(!(a>=S.minWithdraw))return msg('Minimum withdrawal is '+S.minWithdraw);
+ if(a>U.balance)return msg('Insufficient balance');
+ if((U.refCount||0)<S.minRefer)return msg('You need '+S.minRefer+' referrals to withdraw');
+ if(ad.length<20)return msg('Enter a valid wallet address');
+ const b=db.batch();
+ b.update(db.collection('users').doc(uid),{balance:inc(-a)});
+ b.set(db.collection('withdrawals').doc(),{uid,username:U.username,amount:a,method:'USDT (BEP20)',address:ad,status:'pending',at:Date.now()});
+ await b.commit();msg('Withdrawal requested');userView('wallet')}
+async function more(){
+ const link=location.origin+location.pathname+'?ref='+U.username;
+ const top=(await db.collection('users').orderBy('approved','desc').limit(5).get()).docs.map(d=>d.data());
+ const dayK=new Date().toDateString(),td=U.adDay==dayK?U.adsToday:0,hr=U.adHr==hrKey()?U.adsHour:0;
+ return `<div class="card"><h2>📺 ADS REWARD CENTER</h2><p class="m">Complete daily missions to unlock maximum rewards</p><br>
+ <div class="row"><div class="stat m"><b style="color:#fff">${S.gap} Sec</b>Wait Time</div><div class="stat m"><b style="color:#fff">${hr}/${S.hourlyAds}</b>Hourly Limit</div></div>
+ <div class="row" style="margin:10px 0"><div class="stat m"><b style="color:#fff">${S.dailyAds}</b>Daily Mission</div><div class="stat m"><b style="color:#fff">${td}</b>Completed</div></div>
+ <div class="sp m"><span>Mission Progress</span><b style="color:var(--g)">${td} / ${S.dailyAds}</b></div><div class="bar"><b style="width:${td/S.dailyAds*100}%"></b></div>
+ <button class="btn s" style="border-color:var(--p)" onclick="watchAd()">WATCH AD &amp; EARN ▶</button></div>
+ <div class="card"><h2>🎉 Invite Friends &amp; Earn</h2><p class="m">Earn ${S.refPct}% of their total completed task earnings!</p><div class="big" style="font-size:30px">${money(U.refEarn)}</div><p class="m">Total Referral Earnings</p><br>
+ <input id="rl" readonly value="${esc(link)}"><div class="row"><button class="btn" onclick="navigator.clipboard.writeText($('#rl').value);msg('Copied')">Copy Link</button><button class="btn s" onclick="navigator.share?navigator.share({url:$('#rl').value}):0">Share</button></div></div>
+ <div class="card"><h2>🏆 Top Workers</h2>${top.map((u,i)=>`<div class="sp" style="margin:8px 0"><span>${i+1}. ${esc(u.username.slice(0,4))}***</span><span class="m">${u.approved||0} Tasks completed</span></div>`).join('')}</div>
+ <div class="card"><h2>👤 My Profile</h2><div class="sp m" style="margin:8px 0"><span>Username</span><b style="color:#fff">${esc(U.username)}</b></div><div class="sp m" style="margin:8px 0"><span>Email</span><b style="color:#fff">${esc(U.email)}</b></div><div class="sp m" style="margin:8px 0"><span>Approved Tasks</span><b style="color:#fff">${U.approved||0}</b></div><button class="btn s" onclick="auth.signOut()">Log Out</button></div>`}
+
+// ====== ADS (Adexium, zone ID from admin settings) ======
+const hrKey=()=>new Date().toDateString()+new Date().getHours();
+let adW=null,adBusy=false;
+function loadAdScript(){return new Promise((ok,no)=>{if(window.AdexiumWidget)return ok();const s=document.createElement('script');s.src='https://cdn.tgads.space/assets/js/adexium-widget.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function watchAd(){
+ if(adBusy)return;await loadU();
+ const dk=new Date().toDateString(),hk=hrKey(),td=U.adDay==dk?U.adsToday:0,hr=U.adHr==hk?U.adsHour:0;
+ if(!S.zone)return msg('Ad Zone ID not set by admin');
+ if(td>=S.dailyAds)return msg('Daily limit reached');
+ if(hr>=S.hourlyAds)return msg('Hourly limit reached');
+ const w=S.gap*1000-(Date.now()-(U.lastAd||0));if(w>0)return msg('Wait '+Math.ceil(w/1000)+' sec');
+ adBusy=true;
+ try{
+  await loadAdScript();
+  adW=new AdexiumWidget({wid:S.zone,adFormat:'interstitial',debug:false});
+  adW.on('adReceived',ad=>adW.displayAd(ad));
+  adW.on('noAdFound',()=>{adBusy=false;msg('No ad available, try later')});
+  adW.on('adPlaybackCompleted',async()=>{
+   await db.collection('users').doc(uid).update({balance:inc(S.adReward),earnings:inc(S.adReward),adDay:dk,adHr:hk,adsToday:td+1,adsHour:hr+1,lastAd:Date.now()});
+   adBusy=false;userView('more')});
+  adW.requestAd('interstitial');
+  setTimeout(()=>{adBusy=false},30000);
+ }catch(e){adBusy=false;msg('Ad failed to load')}}
+
 </script></body></html>
