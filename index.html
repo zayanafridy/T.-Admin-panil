@@ -33,7 +33,7 @@ const A=getAuth(initializeApp(cfg)),D=getFirestore(A.app),TY={f:'ফলো',l:'�
 const S={users:{},tasks:[],subs:[],wds:[],set:{min:0.1,ref:10,site:'টাস্কনেস্ট'}};let tab='dash',un=[],on=false,q='';
 const $=s=>document.querySelector(s),g=s=>$(s).value,m=n=>'$'+(+n).toFixed(4).replace(/0+$/,'').replace(/\.$/,'.00'),W=o=>Object.assign(window,o);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const gate=(msg='')=>{$('#app').innerHTML=`<div class="card gate"><h2>🔐 অ্যাডমিন লগ ইন</h2><small style="color:var(--rose)">${msg}</small><input id=e type=email placeholder="অ্যাডমিন ইমেইল"><input id=p type=password placeholder="পাসওয়ার্ড"><button class="btn d" style="width:100%" onclick=lg()>ঢুকুন</button></div>`};
+const gate=(msg='')=>{$('#app').innerHTML=`<div class="card gate"><h2>🔐 অ্যাডমিন লগ ইন</h2><small style="color:var(--rose)">${msg}</small><input id=e type=email placeholder="zayanafridy9@gmail.com"><input id=p type=password placeholder="ahad"><button class="btn d" style="width:100%" onclick=lg()>ঢুকুন</button></div>`};
 W({async lg(){try{await signInWithEmailAndPassword(A,g('#e'),g('#p'))}catch(e){gate('ইমেইল বা পাসওয়ার্ড ভুল')}},out(){signOut(A)}});
 onAuthStateChanged(A,async u=>{un.forEach(f=>f());un=[];on=false;if(!u)return gate();
  const a=await getDoc(doc(D,'admins',u.uid)).catch(()=>null);
