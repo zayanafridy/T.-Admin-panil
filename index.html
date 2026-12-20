@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>অ্যাডমিন প্যানেল</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dfe6ff;--ink:#14123a;--blue:#2d3cff;--pink:#ff3d8b;--sun:#ffd43b;--mint:#2de2a6;--card:#fff;--mut:#5d5a8a;--line:#14123a;--ok:#0a8f62}
+*{box-sizing:border-box;margin:0}body{font-family:'Hind Siliguri',sans-serif;background:var(--bg);color:var(--ink);padding:0 14px 40px;background-image:radial-gradient(#b9c4ff 1.5px,transparent 1.5px);background-size:22px 22px}
+.w{max-width:680px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 0}.top b{font-size:19px;background:var(--sun);border:2px solid var(--ink);border-radius:12px;padding:2px 12px;box-shadow:3px 3px 0 var(--ink)}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px}.chip{white-space:nowrap;padding:6px 14px;border-radius:99px;border:2px solid var(--ink);background:#fff;font:700 14px 'Hind Siliguri';color:var(--ink);box-shadow:2px 2px 0 var(--ink)}.chip.on{background:var(--pink);color:#fff}
+.card{background:#fff;border:2px solid var(--ink);border-radius:18px;box-shadow:4px 4px 0 var(--ink);padding:14px;margin:12px 0}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.g .card{margin:0}.g b{font:700 25px 'Space Grotesk';display:block}
+.g .card:nth-child(4n+1){background:var(--sun)}.g .card:nth-child(4n+2){background:var(--mint)}.g .card:nth-child(4n+3){background:#fff}.g .card:nth-child(4n){background:#ffc2da}
+input,select{width:100%;padding:11px;border-radius:12px;border:2px solid var(--ink);font:16px 'Hind Siliguri';margin:5px 0 9px;color:var(--ink);background:#fff}
+.btn{border:2px solid var(--ink);border-radius:12px;padding:7px 13px;font:700 14px 'Hind Siliguri';background:var(--sun);color:var(--ink);cursor:pointer;box-shadow:2px 2px 0 var(--ink)}.btn:active{transform:translate(2px,2px);box-shadow:none}.btn.r{background:var(--pink);color:#fff}.btn.d{background:var(--ink);color:#fff}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:2px dashed #b9c4ff}.row:last-child{border:0}small{color:var(--mut);display:block;word-break:break-all}
+.gate{margin-top:16vh}h2{font-size:19px;margin-bottom:8px}label{font-size:14px;font-weight:600}a{color:var(--blue);font-weight:600}
+</style></head><body><div class=w id=app><div class=card>লোড হচ্ছে…</div></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,collection,onSnapshot,writeBatch,increment} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+// ===== FIREBASE CONFIG: নিচের ৬টি মান আপনার Firebase থেকে কপি করে বসান =====
+const cfg = {
+  apiKey: "AIzaSyBZ7o3OR-9rqABnoIcxGPF54zlmU4wZghw",
+  authDomain: "tasknest-5abe7.firebaseapp.com",
+  projectId: "tasknest-5abe7",
+  storageBucket: "tasknest-5abe7.firebasestorage.app",
+  messagingSenderId: "345805389433",
+  appId: "1:345805389433:web:47229408eb3c472d869ea8",
+  measurementId: "G-CGM0Z6TD54"
+};
+// =====================================================================
+const A=getAuth(initializeApp(cfg)),D=getFirestore(A.app),TY={f:'ফলো',l:'লাইক',c:'কমেন্ট'};
+const S={users:{},tasks:[],subs:[],wds:[],set:{min:0.1,ref:10,site:'টাস্কনেস্ট'}};let tab='dash',un=[],on=false,q='';
+const $=s=>document.querySelector(s),g=s=>$(s).value,m=n=>'$'+(+n).toFixed(4).replace(/0+$/,'').replace(/\.$/,'.00'),W=o=>Object.assign(window,o);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const gate=(msg='')=>{$('#app').innerHTML=`<div class="card gate"><h2>🔐 অ্যাডমিন লগ ইন</h2><small style="color:var(--rose)">${msg}</small><input id=e type=email placeholder="অ্যাডমিন ইমেইল"><input id=p type=password placeholder="পাসওয়ার্ড"><button class="btn d" style="width:100%" onclick=lg()>ঢুকুন</button></div>`};
+W({async lg(){try{await signInWithEmailAndPassword(A,g('#e'),g('#p'))}catch(e){gate('ইমেইল বা পাসওয়ার্ড ভুল')}},out(){signOut(A)}});
+onAuthStateChanged(A,async u=>{un.forEach(f=>f());un=[];on=false;if(!u)return gate();
+ const a=await getDoc(doc(D,'admins',u.uid)).catch(()=>null);
+ if(!a||!a.exists()){await signOut(A);return gate('এই অ্যাকাউন্ট অ্যাডমিন নয়')}
+ on=true;const L=(n,f)=>onSnapshot(collection(D,n),s=>{f(s);draw()});
+ un=[L('users',s=>{S.users={};s.docs.forEach(x=>S.users[x.id]=x.data())}),L('tasks',s=>S.tasks=s.docs.map(x=>({id:x.id,...x.data()}))),
+  L('subs',s=>S.subs=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>b.at-a.at)),L('wds',s=>S.wds=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>b.at-a.at)),
+  onSnapshot(doc(D,'settings','main'),s=>{if(s.exists())S.set={...S.set,...s.data()};draw()})]});
+function draw(){if(!on||document.activeElement?.tagName=='INPUT')return;const pS=S.subs.filter(s=>s.st=='p').length,pW=S.wds.filter(s=>s.st=='p').length;
+ const T=[['dash','ওভারভিউ'],['users','ইউজার'],['tasks','টাস্ক'],['subs','জমা'],['wd','উত্তোলন'],['set','সেটিংস']];
+ $('#app').innerHTML=`<div class=top><b>⚙️ অ্যাডমিন</b><button class="btn r" onclick=out()>বের হন</button></div><div class=tabs>${T.map(t=>`<button class="chip ${tab==t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}${t[0]=='subs'&&pS?' ('+pS+')':''}${t[0]=='wd'&&pW?' ('+pW+')':''}</button>`).join('')}</div>${V[tab]()}`}
+W({draw,setTab(x){tab=x;draw()},setQ(x){q=x}});
+const V={
+dash(){const us=Object.values(S.users),paid=S.wds.filter(x=>x.st=='ok').reduce((a,b)=>a+b.a,0),done=us.reduce((a,b)=>a+b.done,0);
+ return`<div class=g><div class=card><small>মোট ইউজার</small><b>${us.length}</b></div><div class=card><small>সবার ব্যালেন্স (দেনা)</small><b>${m(us.reduce((a,b)=>a+b.bal,0))}</b></div><div class=card><small>মোট অনুমোদিত কাজ</small><b>${done}</b></div><div class=card><small>মোট পরিশোধ</small><b>${m(paid)}</b></div><div class=card><small>অপেক্ষায় জমা</small><b>${S.subs.filter(s=>s.st=='p').length}</b></div><div class=card><small>অপেক্ষায় উত্তোলন</small><b>${m(S.wds.filter(x=>x.st=='p').reduce((a,b)=>a+b.a,0))}</b></div></div>`},
+users(){const l=Object.entries(S.users).filter(([k,u])=>u.username.includes(q.toLowerCase())).sort((a,b)=>b[1].done-a[1].done);
+ return`<div class=card><input placeholder="ইউজারনেম খুঁজুন" value="${esc(q)}" oninput="setQ(this.value)" onchange="draw()">${l.map(([k,u])=>`<div class=row><div><b>${esc(u.username)}</b> ${u.ban?'🚫':''}<small>${esc(u.email||'')}</small><small>ব্যালেন্স ${m(u.bal)} · মোট আয় ${m(u.total)} · কাজ ${u.done}</small><small>বন্ধুর আয় ${m(u.refEarn)}${u.addr?' · '+esc(u.addr):''}</small></div><div><button class=btn onclick="adj('${k}')">±</button> <button class="btn r" onclick="bn('${k}')">${u.ban?'খুলুন':'ব্যান'}</button></div></div>`).join('')||'<small>কোনো ইউজার নেই</small>'}</div>`},
+tasks(){return`<div class=card><h2>নতুন টাস্ক</h2><input id=tt placeholder="শিরোনাম"><select id=tn><option value=ig>Instagram</option><option value=tt>TikTok</option><option value=x>X</option><option value=yt>YouTube</option><option value=fb>Facebook</option></select><select id=ty><option value=f>ফলো</option><option value=l>লাইক</option><option value=c>কমেন্ট</option></select><input id=tu placeholder="লিংক https://..."><input id=tr type=number step=0.0001 placeholder="রিওয়ার্ড ($)"><input id=tq type=number placeholder="কতজন করতে পারবে"><button class="btn d" onclick=addT()>টাস্ক যোগ করুন</button></div>
+ <div class=card>${S.tasks.map(t=>`<div class=row><div><b>${esc(t.title)}</b><small>${t.net} · ${TY[t.type]} · ${m(t.reward)} · ${t.done}/${t.quota}</small></div><div><button class=btn onclick="tg('${t.id}',${!t.on})">${t.on?'বন্ধ':'চালু'}</button> <button class="btn r" onclick="dt('${t.id}')">✕</button></div></div>`).join('')||'<small>কোনো টাস্ক নেই</small>'}</div>`},
+subs(){const l=S.subs.filter(s=>s.st=='p');return`<div class=card><h2>যাচাইয়ের অপেক্ষায় (${l.length})</h2>${l.map(s=>{const t=S.tasks.find(x=>x.id==s.t)||{};return`<div class=row><div><b>${esc(s.uname)}</b> → ${esc(t.title||'?')}<small>প্রমাণ: ${esc(s.proof)} · ${m(s.r)}</small><small><a href="${esc(t.url||'#')}" target=_blank rel=noopener>টাস্ক লিংক</a></small></div><div><button class=btn onclick="sb('${s.id}',1)">✓</button> <button class="btn r" onclick="sb('${s.id}',0)">✕</button></div></div>`}).join('')||'<small>কিছু নেই</small>'}</div>`},
+wd(){return`<div class=card><h2>উত্তোলনের অনুরোধ</h2>${S.wds.map(x=>`<div class=row><div><b>${esc(x.uname)} · ${m(x.a)}</b><small>${x.m}: ${esc(x.ad)}</small><small>${x.st=='p'?'অপেক্ষায়':x.st=='ok'?'পরিশোধিত':'বাতিল'}</small></div>${x.st=='p'?`<div><button class=btn onclick="wr('${x.id}',1)">পরিশোধ</button> <button class="btn r" onclick="wr('${x.id}',0)">বাতিল</button></div>`:''}</div>`).join('')||'<small>কিছু নেই</small>'}</div>`},
+set(){return`<div class=card><h2>সেটিংস</h2><label>সর্বনিম্ন উত্তোলন ($)</label><input id=s2 type=number step=0.01 value="${S.set.min}"><label>রেফারেল %</label><input id=s3 type=number value="${S.set.ref}"><button class="btn d" onclick=ss()>সেভ</button></div>`}};
+const bad=e=>alert('হয়নি: '+(e.code||e.message));
+W({async addT(){const r=+g('#tr'),qq=+g('#tq'),u=g('#tu');if(!g('#tt')||!/^https?:\/\//.test(u)||!(r>0)||!(qq>0))return alert('সব ঘর ঠিকভাবে পূরণ করুন');
+ try{await addDoc(collection(D,'tasks'),{type:g('#ty'),net:g('#tn'),url:u,title:g('#tt'),reward:r,quota:qq,done:0,on:true})}catch(e){bad(e)}},
+ tg:(id,v)=>updateDoc(doc(D,'tasks',id),{on:v}).catch(bad),dt:id=>confirm('মুছবেন?')&&deleteDoc(doc(D,'tasks',id)).catch(bad),
+ async sb(id,y){const s=S.subs.find(x=>x.id==id);if(!s||s.st!='p')return;const b=writeBatch(D);b.update(doc(D,'subs',id),{st:y?'ok':'no'});
+  if(y){b.update(doc(D,'users',s.u),{bal:increment(s.r),total:increment(s.r),done:increment(1)});b.update(doc(D,'tasks',s.t),{done:increment(1)});b.update(doc(D,'pub',s.u),{done:increment(1)});
+   const rb=S.users[s.u]?.refBy;if(rb&&S.users[rb]){const c=+(s.r*S.set.ref/100).toFixed(6);b.update(doc(D,'users',rb),{bal:increment(c),refEarn:increment(c)})}}
+  try{await b.commit()}catch(e){bad(e)}},
+ async wr(id,y){const w=S.wds.find(x=>x.id==id);if(!w||w.st!='p')return;const b=writeBatch(D);
+  if(y){if((S.users[w.u]?.bal||0)<w.a)return alert('ইউজারের ব্যালেন্স কম, বাতিল করুন');b.update(doc(D,'users',w.u),{bal:increment(-w.a)})}
+  b.update(doc(D,'wds',id),{st:y?'ok':'no'});try{await b.commit()}catch(e){bad(e)}},
+ adj(k){const a=+prompt('যোগ/বিয়োগ ($), যেমন 0.5 বা -0.5');if(a)updateDoc(doc(D,'users',k),{bal:increment(a)}).catch(bad)},
+ bn:k=>updateDoc(doc(D,'users',k),{ban:!S.users[k].ban}).catch(bad),
+ ss:()=>setDoc(doc(D,'settings','main'),{min:+g('#s2')||0.1,ref:+g('#s3')||0},{merge:true}).then(()=>alert('সেভ হয়েছে')).catch(bad)});
+</script></body></html>
