@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>TaskNest</title>
+<title>TaskNest Admin</title>
 <!--
 SETUP: 1) Firebase Console > Auth > Email/Password চালু করুন  2) Firestore Database তৈরি করুন
-3) নিচের firebaseConfig ও ADMIN_EMAILS বদলান  4) অ্যাডমিন প্যানেল আলাদা ফাইলে: admin.html
+3) নিচের firebaseConfig ও ADMIN_EMAILS বদলান  4) admin.html খুলে অ্যাডমিন ইমেইল দিয়ে লগইন করুন (Settings > Zone ID)
 Firestore rules (শুরুর জন্য):
 rules_version='2'; service cloud.firestore { match /databases/{d}/documents {
  function adm(){return request.auth.token.email in ['you@gmail.com'];}
@@ -78,135 +78,83 @@ const money=n=>S.cur+(+n||0).toFixed(n<1?4:2);
 const isAdmin=()=>auth.currentUser&&ADMIN_EMAILS.includes(auth.currentUser.email);
 const PL={Instagram:['📷','linear-gradient(45deg,#f59e0b,#ec4899,#8b5cf6)'],TikTok:['♪','#000'],X:['𝕏','#000'],YouTube:['▶','#f00'],Facebook:['f','#1877f2'],Telegram:['✈','#229ed9']};
 const ico=p=>{const [c,b]=PL[p]||['★','#444'];return `<div class="ic" style="background:${b}">${c}</div>`};
-const hdr=(adm)=>`<header><div class="logo"><i>T</i>TaskNest${adm?'<span class="badge">ADMIN</span>':''}</div><div class="row" style="gap:8px"><span class="pill">${adm?'':money(U?.balance)}</span><span class="pill" onclick="auth.signOut()" style="cursor:pointer">Log Out</span></div></header>`;
+const hdr=(adm)=>`<header><div class="logo"><i>T</i>TaskNest${adm?'<span class="badge">ADMIN</span>':''}</div><div class="row" style="gap:8px">${adm?'':`<span class="pill">${money(U?.balance)}</span>`}<span class="pill" onclick="auth.signOut()" style="cursor:pointer">Log Out</span></div></header>`;
 const msg=(t)=>alert(t);
 
-// ====== AUTH ======
-function authView(mode='in'){
- const ref=new URLSearchParams(location.search).get('ref')||'';
- R.innerHTML=`<main style="padding-top:60px"><div class="logo" style="justify-content:center;margin-bottom:24px;font-size:28px"><i>T</i>TaskNest</div>
- <div class="card"><h2>${mode=='in'?'Login':'Create Account'}</h2>
- ${mode=='up'?'<label>Username</label><input id="un" placeholder="username">':''}
- <label>Email</label><input id="em" type="email"><label>Password</label><input id="pw" type="password">
- ${mode=='up'?`<label>Referral (optional)</label><input id="rf" value="${esc(ref)}">`:''}
- <button class="btn" onclick="doAuth('${mode}')">${mode=='in'?'Login':'Sign Up'}</button>
- <p class="m" style="text-align:center;margin-top:14px;cursor:pointer" onclick="authView('${mode=='in'?'up':'in'}')">${mode=='in'?'New here? Create account':'Have an account? Login'}</p></div></main>`}
-async function doAuth(mode){
- const e=$('#em').value.trim(),p=$('#pw').value;
- try{
-  if(mode=='in')await auth.signInWithEmailAndPassword(e,p);
-  else{const un=$('#un').value.trim().toLowerCase();if(!un)return msg('Username required');
-   const c=await auth.createUserWithEmailAndPassword(e,p);
-   await db.collection('users').doc(c.user.uid).set({username:un,email:e,balance:0,earnings:0,approved:0,refBy:$('#rf').value.trim().toLowerCase(),refCount:0,refEarn:0,adsToday:0,adsHour:0,adDay:'',adHr:'',lastAd:0,created:Date.now()});
-   if($('#rf').value.trim()){const q=await db.collection('users').where('username','==',$('#rf').value.trim().toLowerCase()).limit(1).get();if(!q.empty)q.docs[0].ref.update({refCount:inc(1)}).catch(()=>{})}}
- }catch(x){msg(x.message)}}
+// ====== ADMIN AUTH ======
+function authView(){
+ R.innerHTML=`<main style="padding-top:60px"><div class="logo" style="justify-content:center;margin-bottom:24px;font-size:28px"><i>T</i>TaskNest<span class="badge">ADMIN</span></div>
+ <div class="card"><h2>Admin Login</h2><label>Email</label><input id="em" type="email"><label>Password</label><input id="pw" type="password">
+ <button class="btn" onclick="doAuth()">Login</button></div></main>`}
+async function doAuth(){try{await auth.signInWithEmailAndPassword($('#em').value.trim(),$('#pw').value)}catch(x){msg(x.message)}}
 auth.onAuthStateChanged(async u=>{
- if(!u){uid=null;return authView()}
- uid=u.uid;
+ if(!u)return authView();
+ if(!isAdmin()){msg('Not an admin account');return auth.signOut()}
  try{const s=await db.collection('settings').doc('main').get();S={...DEF,...(s.data()||{})}}catch(e){}
- await loadU();
- userView();
+ adminView();
 });
-async function loadU(){const d=await db.collection('users').doc(uid).get();U=d.data()||{}}
-
-// ====== USER APP ======
-const NAV=[['home','🏠','Home'],['tasks','✅','Tasks'],['my','📄','My Tasks'],['wallet','👛','Wallet'],['more','☰','More']];
-async function userView(t){
- if(t)tab=t;await loadU();
- const v={home,tasks,my,wallet,more}[tab];
- R.innerHTML=hdr()+`<main>${await v()}</main><nav>${NAV.map(n=>`<a class="${tab==n[0]?'on':''}" onclick="userView('${n[0]}')"><span>${n[1]}</span>${n[2]}</a>`).join('')}</nav>`}
-const mySubs=async()=>(await db.collection('submissions').where('uid','==',uid).get()).docs.map(d=>({id:d.id,...d.data()}));
-async function home(){
- const subs=await mySubs(),c=s=>subs.filter(x=>x.status==s).length;
- const pct=Math.min(100,(U.balance/S.minWithdraw)*100),left=Math.max(0,S.minWithdraw-U.balance);
- const top=(await db.collection('users').orderBy('approved','desc').limit(5).get()).docs.map(d=>d.data());
- return `<div class="card rel"><div class="corner"></div><div class="m">TOTAL BALANCE</div><div class="big">${money(U.balance)}</div>
- <div class="sp m"><span>Withdraw at ${money(S.minWithdraw)} · ${money(left)} left</span><b style="color:#fff">${pct.toFixed(0)}%</b></div><div class="bar"><b style="width:${pct}%"></b></div>
- <div class="row"><button class="btn" onclick="userView('tasks')">🔍 Find Tasks</button><button class="btn s" onclick="userView('wallet')">Withdraw</button></div>
- <div class="row" style="margin-top:14px"><div class="stat m">🟢 Open<b style="color:#fff">${c('open')}</b></div><div class="stat m">🟡 Reviewing<b style="color:#fff">${c('pending')}</b></div><div class="stat m">✔ Approved<b style="color:#fff">${c('approved')}</b></div></div></div>
- <div class="card"><h2>🕘 Recent Tasks</h2>${subs.length?subs.slice(0,4).map(s=>`<div class="sp" style="margin:8px 0"><span>${esc(s.title)}</span><span class="tag ${s.status=='pending'?'p':s.status=='rejected'?'x':''}">${s.status}</span></div>`).join(''):'<p class="m">No tasks completed yet. Go to "Tasks" tab to begin.</p>'}</div>
- <div class="card"><h2>🏆 Top Workers</h2>${top.map((u,i)=>`<div class="sp" style="margin:8px 0"><span>${i+1}. ${esc(u.username.slice(0,4))}***</span><b>${u.approved||0} Tasks</b></div>`).join('')}</div>`}
-async function tasks(){
- const subs=await mySubs(),taken=new Set(subs.map(s=>s.taskId));
- const all=(await db.collection('tasks').where('active','==',true).get()).docs.map(d=>({id:d.id,...d.data()})).filter(t=>(t.done||0)<t.max&&!taken.has(t.id));
- const list=all.filter(t=>(filt.p=='All'||t.platform==filt.p)&&(filt.t=='All Types'||t.type==filt.t));
- window._tasks=all;
- const ch=(a,k,x)=>`<div class="chips">${a.map(i=>`<span class="chip ${filt[k]==i?'on':''}" onclick="filt.${k}='${i}';userView()">${i}</span>`).join('')}</div>`;
- return `<h1>Tasks Marketplace</h1><p class="m">${all.length} Tasks Available</p>${ch(['All',...Object.keys(PL)],'p')}${ch(['All Types','Follow','Like','Comment','Watch','Subscribe','Join'],'t')}
- ${list.map(t=>`<div class="item">${ico(t.platform)}<div class="grow"><b>${esc(t.title)}</b><span class="m">${t.platform} · ${t.type} · ${t.max-(t.done||0)} remaining</span></div><div><div class="price">${money(t.reward)}</div><button class="btn sm" onclick="openTask('${t.id}')">Do Task →</button></div></div>`).join('')||'<div class="empty">No tasks found</div>'}`}
-function openTask(id){
- const t=window._tasks.find(x=>x.id==id);
- const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="card"><h2>${esc(t.title)}</h2><p class="m">Reward ${money(t.reward)}</p><br>
- <a href="${esc(t.link)}" target="_blank" rel="noopener"><button class="btn s">Open Link ↗</button></a><br>
- <label>Proof (your username / screenshot link)</label><input id="pf" placeholder="@username or image URL">
- <div class="row"><button class="btn s" onclick="this.closest('.modal').remove()">Cancel</button><button class="btn" onclick="submitTask('${id}')">Submit</button></div></div>`;
- document.body.appendChild(m)}
-async function submitTask(id){
- const t=window._tasks.find(x=>x.id==id),p=$('#pf').value.trim();if(!p)return msg('Proof required');
- await db.collection('submissions').add({uid,username:U.username,taskId:id,title:t.title,reward:t.reward,proof:p,status:'pending',at:Date.now()});
- document.querySelector('.modal').remove();msg('Submitted for review');userView('my')}
-async function my(){
- const subs=(await mySubs()).sort((a,b)=>b.at-a.at),f=window._mf||'all',n=s=>s=='all'?subs.length:subs.filter(x=>x.status==s).length;
- const L=subs.filter(s=>f=='all'||s.status==f);
- return `<h1>My Tasks <span class="m">(${subs.length})</span></h1><div class="chips">${['all','pending','approved','rejected'].map(s=>`<span class="chip ${f==s?'on':''}" onclick="_mf='${s}';userView()">${s=='pending'?'Reviewing':s[0].toUpperCase()+s.slice(1)} (${n(s)})</span>`).join('')}</div>
- <div class="card">${L.length?L.map(s=>`<div class="sp" style="margin:10px 0"><div><b>${esc(s.title)}</b><div class="m">${money(s.reward)}</div></div><span class="tag ${s.status=='pending'?'p':s.status=='rejected'?'x':''}">${s.status}</span></div>`).join(''):`<div class="empty"><h2>No tasks found</h2><p>You haven't started or submitted any tasks yet.</p><br><button class="btn" onclick="userView('tasks')">🔍 Browse Tasks →</button></div>`}</div>`}
-async function wallet(){
- const w=(await db.collection('withdrawals').where('uid','==',uid).get()).docs.map(d=>d.data()).sort((a,b)=>b.at-a.at);
- const pend=w.filter(x=>x.status=='pending').reduce((a,x)=>a+x.amount,0);
- return `<div class="card rel"><div class="corner"></div><div class="m">TOTAL BALANCE</div><div class="big">${money(U.balance)}</div><p class="m">Total Earnings: ${money(U.earnings)} · Pending Withdrawal: ${money(pend)}</p></div>
- <div class="card"><h2>Withdraw Funds</h2><span class="tag p">Minimum ${money(S.minWithdraw)}</span><br><br>
- <label>Amount ($)</label><input id="wa" type="number" step="any" placeholder="0.00">
- <label>Withdrawal Method</label><select id="wm"><option>USDT (BEP20)</option></select>
- <label>Binance Wallet Address</label><input id="wd" placeholder="Enter BEP20 USDT address...">
- <button class="btn" onclick="withdraw()">Request Withdrawal →</button>
- <p class="m" style="margin-top:10px">Referrals: ${U.refCount||0}/${S.minRefer} required</p></div>
- <div class="card"><h2>Withdrawal History</h2>${w.length?w.map(x=>`<div class="sp" style="margin:8px 0"><div><b>${money(x.amount)}</b><div class="m">${new Date(x.at).toLocaleDateString()}</div></div><span class="tag ${x.status=='pending'?'p':x.status=='rejected'?'x':''}">${x.status}</span></div>`).join(''):'<p class="m">No withdrawal history yet.</p>'}</div>`}
-async function withdraw(){
- const a=parseFloat($('#wa').value),ad=$('#wd').value.trim();await loadU();
- if(!(a>=S.minWithdraw))return msg('Minimum withdrawal is '+S.minWithdraw);
- if(a>U.balance)return msg('Insufficient balance');
- if((U.refCount||0)<S.minRefer)return msg('You need '+S.minRefer+' referrals to withdraw');
- if(ad.length<20)return msg('Enter a valid wallet address');
- const b=db.batch();
- b.update(db.collection('users').doc(uid),{balance:inc(-a)});
- b.set(db.collection('withdrawals').doc(),{uid,username:U.username,amount:a,method:'USDT (BEP20)',address:ad,status:'pending',at:Date.now()});
- await b.commit();msg('Withdrawal requested');userView('wallet')}
-async function more(){
- const link=location.origin+location.pathname+'?ref='+U.username;
- const top=(await db.collection('users').orderBy('approved','desc').limit(5).get()).docs.map(d=>d.data());
- const dayK=new Date().toDateString(),td=U.adDay==dayK?U.adsToday:0,hr=U.adHr==hrKey()?U.adsHour:0;
- return `<div class="card"><h2>📺 ADS REWARD CENTER</h2><p class="m">Complete daily missions to unlock maximum rewards</p><br>
- <div class="row"><div class="stat m"><b style="color:#fff">${S.gap} Sec</b>Wait Time</div><div class="stat m"><b style="color:#fff">${hr}/${S.hourlyAds}</b>Hourly Limit</div></div>
- <div class="row" style="margin:10px 0"><div class="stat m"><b style="color:#fff">${S.dailyAds}</b>Daily Mission</div><div class="stat m"><b style="color:#fff">${td}</b>Completed</div></div>
- <div class="sp m"><span>Mission Progress</span><b style="color:var(--g)">${td} / ${S.dailyAds}</b></div><div class="bar"><b style="width:${td/S.dailyAds*100}%"></b></div>
- <button class="btn s" style="border-color:var(--p)" onclick="watchAd()">WATCH AD &amp; EARN ▶</button></div>
- <div class="card"><h2>🎉 Invite Friends &amp; Earn</h2><p class="m">Earn ${S.refPct}% of their total completed task earnings!</p><div class="big" style="font-size:30px">${money(U.refEarn)}</div><p class="m">Total Referral Earnings</p><br>
- <input id="rl" readonly value="${esc(link)}"><div class="row"><button class="btn" onclick="navigator.clipboard.writeText($('#rl').value);msg('Copied')">Copy Link</button><button class="btn s" onclick="navigator.share?navigator.share({url:$('#rl').value}):0">Share</button></div></div>
- <div class="card"><h2>🏆 Top Workers</h2>${top.map((u,i)=>`<div class="sp" style="margin:8px 0"><span>${i+1}. ${esc(u.username.slice(0,4))}***</span><span class="m">${u.approved||0} Tasks completed</span></div>`).join('')}</div>
- <div class="card"><h2>👤 My Profile</h2><div class="sp m" style="margin:8px 0"><span>Username</span><b style="color:#fff">${esc(U.username)}</b></div><div class="sp m" style="margin:8px 0"><span>Email</span><b style="color:#fff">${esc(U.email)}</b></div><div class="sp m" style="margin:8px 0"><span>Approved Tasks</span><b style="color:#fff">${U.approved||0}</b></div><button class="btn s" onclick="auth.signOut()">Log Out</button></div>`}
-
-// ====== ADS (Adexium, zone ID from admin settings) ======
-const hrKey=()=>new Date().toDateString()+new Date().getHours();
-let adW=null,adBusy=false;
-function loadAdScript(){return new Promise((ok,no)=>{if(window.AdexiumWidget)return ok();const s=document.createElement('script');s.src='https://cdn.tgads.space/assets/js/adexium-widget.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
-async function watchAd(){
- if(adBusy)return;await loadU();
- const dk=new Date().toDateString(),hk=hrKey(),td=U.adDay==dk?U.adsToday:0,hr=U.adHr==hk?U.adsHour:0;
- if(!S.zone)return msg('Ad Zone ID not set by admin');
- if(td>=S.dailyAds)return msg('Daily limit reached');
- if(hr>=S.hourlyAds)return msg('Hourly limit reached');
- const w=S.gap*1000-(Date.now()-(U.lastAd||0));if(w>0)return msg('Wait '+Math.ceil(w/1000)+' sec');
- adBusy=true;
- try{
-  await loadAdScript();
-  adW=new AdexiumWidget({wid:S.zone,adFormat:'interstitial',debug:false});
-  adW.on('adReceived',ad=>adW.displayAd(ad));
-  adW.on('noAdFound',()=>{adBusy=false;msg('No ad available, try later')});
-  adW.on('adPlaybackCompleted',async()=>{
-   await db.collection('users').doc(uid).update({balance:inc(S.adReward),earnings:inc(S.adReward),adDay:dk,adHr:hk,adsToday:td+1,adsHour:hr+1,lastAd:Date.now()});
-   adBusy=false;userView('more')});
-  adW.requestAd('interstitial');
-  setTimeout(()=>{adBusy=false},30000);
- }catch(e){adBusy=false;msg('Ad failed to load')}}
-
+// ====== ADMIN ======
+const ATABS=['Overview','Users','Tasks','Submissions','Withdrawals','Settings'];
+async function adminView(t){
+ if(t)atab=t;
+ const v={Overview:aOver,Users:aUsers,Tasks:aTasks,Submissions:aSubs,Withdrawals:aWd,Settings:aSet}[atab];
+ R.innerHTML=hdr(1)+`<main><div class="sp"><h2 style="margin:0">⚙ Admin Dashboard</h2><span class="pill" onclick="location.href='index.html'" style="cursor:pointer">User App</span></div>
+ <div class="chips">${ATABS.map(a=>`<span class="chip ${atab==a?'on':''}" onclick="adminView('${a}')">${a}</span>`).join('')}</div>${await v()}</main>`}
+const col=async(c,l=100)=>(await db.collection(c).limit(l).get()).docs.map(d=>({id:d.id,...d.data()}));
+async function aOver(){
+ const u=await col('users',500),w=await col('withdrawals',500),s=await col('submissions',500);
+ const paid=w.filter(x=>x.status=='paid').reduce((a,x)=>a+x.amount,0),pw=w.filter(x=>x.status=='pending');
+ const st=(i,l,v,sub)=>`<div class="stat m">${i} ${l}<b style="color:#fff">${v}</b>${sub}</div>`;
+ return `<div class="row">${st('👥','Total Users',u.length,'registered')}${st('👛','Total User Balance',money(u.reduce((a,x)=>a+(x.balance||0),0)),'All users combined')}</div>
+ <div class="row" style="margin:10px 0">${st('✔','Approved Tasks',s.filter(x=>x.status=='approved').length,'Completed &amp; reviewed')}${st('💸','Total Paid Out',money(paid),'Processed payouts')}</div>
+ <div class="row">${st('📥','Pending Reviews',s.filter(x=>x.status=='pending').length,'Awaiting verification')}${st('📤','Pending Withdrawals',money(pw.reduce((a,x)=>a+x.amount,0)),pw.length+' requests queued')}</div>`}
+async function aUsers(){return `<div class="card"><h2>Users</h2>${(await col('users',200)).map(u=>`<div class="sp" style="margin:10px 0"><div><b>${esc(u.username)}</b><div class="m">${esc(u.email)}</div></div><b>${money(u.balance)}</b></div>`).join('')}</div>`}
+async function aTasks(){
+ const L=await col('tasks',100);
+ return `<div class="card" style="border-color:var(--p)"><h2>⊕ Create New Task</h2><label>Task Title</label><input id="tt" placeholder="Follow on Instagram &amp; Like Post">
+ <label>Platform</label><select id="tp">${Object.keys(PL).map(p=>`<option>${p}</option>`)}</select>
+ <label>Action Type</label><select id="ty">${['Follow','Like','Comment','Watch','Subscribe','Join','Repost'].map(p=>`<option>${p}</option>`)}</select>
+ <label>Target Link</label><input id="tl" placeholder="https://instagram.com/yourpage">
+ <div class="row"><div><label>Reward ($)</label><input id="tr" type="number" step="any" value="0.0019"></div><div><label>Max Workers</label><input id="tm" type="number" value="500"></div></div>
+ <button class="btn" onclick="addTask()">+ Add Task</button></div>
+ <div class="card"><h2>Active Tasks (${L.length})</h2>${L.map(t=>`<div class="item" style="padding:10px">${ico(t.platform)}<div class="grow"><b>${esc(t.title)}</b><span class="m">${t.platform} · ${t.type} · ${money(t.reward)} · ${t.done||0}/${t.max}</span></div>
+ <button class="btn sm y" onclick="tk('${t.id}',${!t.active})">${t.active?'Pause':'Resume'}</button><button class="btn sm r" onclick="delT('${t.id}')">✕</button></div>`).join('')}</div>`}
+async function addTask(){
+ const t={title:$('#tt').value.trim(),platform:$('#tp').value,type:$('#ty').value,link:$('#tl').value.trim(),reward:parseFloat($('#tr').value),max:parseInt($('#tm').value),done:0,active:true,at:Date.now()};
+ if(!t.title||!t.link||!(t.reward>0))return msg('Fill all fields');
+ await db.collection('tasks').add(t);adminView()}
+const tk=async(id,a)=>{await db.collection('tasks').doc(id).update({active:a});adminView()};
+const delT=async id=>{if(confirm('Delete task?')){await db.collection('tasks').doc(id).delete();adminView()}};
+async function aSubs(){
+ const L=(await col('submissions',200)).filter(s=>s.status=='pending');
+ return `<div class="card"><h2>Pending Review (${L.length})</h2>${L.map(s=>`<div style="border-bottom:1px solid var(--b);padding:10px 0"><b>${esc(s.title)}</b><div class="m">${esc(s.username)} · ${money(s.reward)}</div><div class="m" style="word-break:break-all">Proof: ${esc(s.proof)}</div><div class="row" style="margin-top:8px"><button class="btn sm gr" onclick="decide('${s.id}',1)">Approve</button><button class="btn sm r" onclick="decide('${s.id}',0)">Reject</button></div></div>`).join('')||'<p class="m">No pending submissions.</p>'}</div>`}
+async function decide(id,ok){
+ const ref=db.collection('submissions').doc(id),s=(await ref.get()).data();if(s.status!='pending')return;
+ const b=db.batch();b.update(ref,{status:ok?'approved':'rejected'});
+ if(ok){
+  b.update(db.collection('users').doc(s.uid),{balance:inc(s.reward),earnings:inc(s.reward),approved:inc(1)});
+  b.update(db.collection('tasks').doc(s.taskId),{done:inc(1)});
+  const u=(await db.collection('users').doc(s.uid).get()).data();
+  if(u.refBy){const q=await db.collection('users').where('username','==',u.refBy).limit(1).get();
+   if(!q.empty){const c=s.reward*S.refPct/100;b.update(q.docs[0].ref,{balance:inc(c),refEarn:inc(c)})}}}
+ await b.commit();adminView()}
+async function aWd(){
+ const L=(await col('withdrawals',200)).sort((a,b)=>b.at-a.at);
+ return `<div class="card"><h2>Withdrawal Requests</h2>${L.map(w=>`<div style="border-bottom:1px solid var(--b);padding:10px 0"><div class="sp"><b>${esc(w.username)}</b><b>${money(w.amount)}</b></div><div class="m" style="word-break:break-all">${w.method} · ${esc(w.address)}</div>
+ ${w.status=='pending'?`<div class="row" style="margin-top:8px"><button class="btn sm gr" onclick="wdec('${w.id}',1)">Mark Paid</button><button class="btn sm r" onclick="wdec('${w.id}',0)">Reject &amp; Refund</button></div>`:`<span class="tag ${w.status=='rejected'?'x':''}">${w.status}</span>`}</div>`).join('')||'<p class="m">No requests.</p>'}</div>`}
+async function wdec(id,ok){
+ const ref=db.collection('withdrawals').doc(id),w=(await ref.get()).data();if(w.status!='pending')return;
+ const b=db.batch();b.update(ref,{status:ok?'paid':'rejected'});
+ if(!ok)b.update(db.collection('users').doc(w.uid),{balance:inc(w.amount)});
+ await b.commit();adminView()}
+async function aSet(){
+ const f=(k,l,t='number')=>`<label>${l}</label><input id="s_${k}" type="${t}" step="any" value="${esc(S[k])}">`;
+ return `<div class="card"><h2>⚙ General Settings</h2>${f('minWithdraw','Minimum Withdraw ($)')}${f('refPct','Referral Commission (%)')}${f('minRefer','Min Refer to Withdraw')}${f('cur','Currency Symbol','text')}</div>
+ <div class="card"><h2>🪙 Monetization Settings</h2>${f('adReward','$ Ads Reward')}${f('dailyAds','Daily Ads Limit')}${f('gap','Gap Between Ads (seconds)')}${f('hourlyAds','Hourly Ads Limit')}</div>
+ <div class="card"><h2>📢 Ad Network</h2><label>Primary Ad Network</label><select id="s_network"><option>adexium</option></select>${f('zone','Adexium — Zone ID (Widget ID)','text')}
+ <button class="btn" onclick="saveSet()">Save Settings</button></div>`}
+async function saveSet(){
+ const n={};['minWithdraw','refPct','minRefer','adReward','dailyAds','gap','hourlyAds'].forEach(k=>n[k]=parseFloat($('#s_'+k).value));
+ n.cur=$('#s_cur').value||'$';n.zone=$('#s_zone').value.trim();n.network='adexium';
+ await db.collection('settings').doc('main').set(n,{merge:true});S={...S,...n};msg('Saved')}
 </script></body></html>
