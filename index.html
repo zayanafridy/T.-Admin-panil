@@ -161,7 +161,7 @@ async function aSet(){
  return `<div class="card"><h2>⚙ General Settings</h2>${f('minWithdraw','Minimum Withdraw ($)')}${f('refPct','Referral Commission (%)')}${f('minRefer','Min Refer to Withdraw')}${f('cur','Currency Symbol','text')}</div>
  <div class="card"><h2>🪙 Monetization Settings</h2>${f('adReward','$ Ads Reward')}${f('dailyAds','Daily Ads Limit')}${f('gap','Gap Between Ads (seconds)')}${f('hourlyAds','Hourly Ads Limit')}</div>
  <div class="card"><h2>💳 Withdraw Methods</h2>${ALLM.map((m,i)=>`<label style="display:flex;gap:10px;align-items:center;color:#fff;margin:10px 0;font-size:15px"><input type="checkbox" id="m${i}" style="width:auto;margin:0" ${(S.methods||ALLM).includes(m)?'checked':''}>${m}</label>`).join('')}</div>
- <div class="card"><h2>📢 Ad Network</h2><label>Primary Ad Network</label><select id="s_network"><option>adexium</option></select>${f('zone','Adexium — Zone ID (Widget ID)','text')}
+ <div class="card"><h2>📢 Ad Network</h2><label>Primary Ad Network</label><select id="s_network"><option>adexium</option></select>${f('zone','Adexium — Placement ID (data-wid)','text')}
  <button class="btn" onclick="saveSet()">Save Settings</button></div>`}
 async function saveSet(){
  const n={};['minWithdraw','refPct','minRefer','adReward','dailyAds','gap','hourlyAds'].forEach(k=>n[k]=parseFloat($('#s_'+k).value));
